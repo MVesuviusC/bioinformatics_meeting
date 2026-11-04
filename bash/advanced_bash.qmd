@@ -458,7 +458,7 @@ find bash -maxdepth 1 -type f -name '*.tsv' -print0 |
 
 Functions group reusable steps under a name. Inside a function, `$1`, `$2`,
 and so on refer to the first, second, and subsequent arguments. `"$@"` is an
-array thatexpands to all arguments while keeping each argument separate. Use
+array that expands to all arguments while keeping each argument separate. Use
 `local` for variables that should not leak into the rest of the script.
 
 ```{bash}
@@ -474,7 +474,7 @@ report_file() {
     printf 'Directory: %s\n' "$(dirname -- "$file")"
 }
 
-report_file "results/sample 01.counts.txt"
+report_file results/sample 01.counts.txt
 ```
 
 A function's `return` value is an exit status from 0 to 255, not a general
@@ -607,6 +607,8 @@ file being read: the shell truncates that file before `sed` can process it.
 
 ```{bash}
 sed 's/old-name/new-name/g' bash/samples.tsv > bash/samples.updated.tsv
+mv bash/samples.updated.tsv bash/samples.tsv
+
 diff -u bash/samples.tsv bash/samples.updated.tsv
 ```
 
@@ -634,8 +636,19 @@ uncompressed file; without it, `pigz` normally replaces the input with its
 compressed version. Try this on disposable copies first.
 
 ```{bash}
-find fastq -maxdepth 1 -type f -name '*.fastq' -print0 |
-    parallel --null --jobs 4 pigz -p 1 -k
+parallel -j 5 'pigz -p 2 {}' ::: fastq_folder/*.fastq
+
+parallel -j 5 \
+  'mv {} new_folder/ && pigz -p 2 new_folder/{/}' \
+  ::: fastq_folder/Sample_1*.fastq
+
+parallel -j 5 'samtools view -b {} {.}.bam' ::: sam_folder/*.sam
+
+# Note use of four colons here since we're passing a file
+parallel -j 4 'samtools view -b {} {.}.bam' :::: file_with_sam_list.txt
+
+find fastq_folder -maxdepth 1 -type f -name '*.fastq' -print0 |
+    parallel --null --jobs 4 pigz -p 4 -k
 ```
 
 The `--jobs 4` setting allows up to four files to be compressed at once, while
@@ -692,7 +705,7 @@ read/execute, and others have no access. Check the existing mode with `ls -l`
 before changing it. Avoid `chmod 777`: it gives everyone write permission.
 
 ```{bash}
-chmod 750 script.sh
+chmod 111 script.sh
 ls -l script.sh
 ```
 
@@ -762,6 +775,13 @@ The final `.` means “start here.” Replace it with a project directory you ha
 permission to inspect. The command reports disk usage, not necessarily the
 apparent size of files; hard links, sparse files, and filesystem behavior can
 make those numbers differ.
+
+# Finding large directories interactively with `ncdu`
+This is an interactive tool to do the same thing
+```{bash}
+ncdu
+```
+
 
 # Creating and inspecting archives with `tar`
 
